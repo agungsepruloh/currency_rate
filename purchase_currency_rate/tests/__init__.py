@@ -1,1 +1,2 @@
-from . import test_purchase_currency_rate
+# -*- coding: utf-8 -*-
+from . import test_currency_rate
