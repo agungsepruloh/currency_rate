@@ -1,0 +1,45 @@
+name: CI
+
+# Cheap, dependency-free gates. No database, no container, no network beyond the
+# actionlint download: a manifest typo or a malformed XML should fail in seconds,
+# not after an Odoo install. Odoo-level tests belong in their own workflow.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a pull request cancels that pull request's superseded run; pushes
+# get their own group so two commits never cancel each other.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # For a pull request, judge the version prefix against the head branch
+      # (`19.0`), not GitHub's synthetic `123/merge` ref.
+      CI_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Addon declarations (parse, manifest, version, deps, ACL)
+        run: python3 .github/scripts/check_addons.py
+
+      # A workflow that does not parse fails the whole run before any job starts,
+      # and GitHub's own message names neither the file nor the expression.
+      - name: Lint the workflow files
+        run: |
+          curl -sSL "https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz" \
+            | tar xz actionlint
+          ./actionlint -color .github/workflows/*.yml
