@@ -35,7 +35,7 @@ jobs:
       # The official image already contains the Odoo checkout, so only this repository
       # has to be mounted. For a pull request the destination branch decides the series:
       # a feature branch name is not even a valid image tag.
-      image: odoo:${{ github.event.pull_request.base_ref || github.ref_name }}
+      image: odoo:${{ github.base_ref || github.ref_name }}
       options: --user root
     services:
       db:
@@ -54,7 +54,7 @@ jobs:
       DB_HOST: db
       DB_USER: odoo
       DB_PASSWORD: odoo
-      ODOO_SERIES: ${{ github.event.pull_request.base_ref || github.ref_name }}
+      ODOO_SERIES: ${{ github.base_ref || github.ref_name }}
       SIBLING_REPO_TOKEN: ${{ secrets.SIBLING_REPO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -128,7 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: odoo:${{ github.event.pull_request.base_ref || github.ref_name }}
+      image: odoo:${{ github.base_ref || github.ref_name }}
       options: --user root
     services:
       db:
@@ -147,7 +147,7 @@ jobs:
       DB_HOST: db
       DB_USER: odoo
       DB_PASSWORD: odoo
-      ODOO_SERIES: ${{ github.event.pull_request.base_ref || github.ref_name }}
+      ODOO_SERIES: ${{ github.base_ref || github.ref_name }}
       SIBLING_REPO_TOKEN: ${{ secrets.SIBLING_REPO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
