@@ -79,16 +79,38 @@ jobs:
               "$RUNNER_TEMP/siblings/$local_name" \
               || echo "::notice::no $remote_name repository at $ODOO_SERIES"
           done
-          echo "SIBLING_ADDONS=$RUNNER_TEMP/siblings/project,$RUNNER_TEMP/siblings/free,$RUNNER_TEMP/siblings/enterprise" >> "$GITHUB_ENV"
+          # Only the checkouts that actually landed: odoo rejects an --addons-path
+          # entry that does not exist, so a missing sibling must not be listed.
+          siblings=""
+          for dir in project free enterprise; do
+            [ -d "$RUNNER_TEMP/siblings/$dir" ] && siblings="${siblings:+$siblings,}$RUNNER_TEMP/siblings/$dir"
+          done
+          echo "SIBLING_ADDONS=$siblings" >> "$GITHUB_ENV"
 
       - name: Locate the Odoo addons
         # Never hardcode the image layout: ask the installed Odoo where its addons are.
         run: |
-          ODOO_ADDONS=$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)
-          [ -d "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find / -maxdepth 7 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
-          test -d "$ODOO_ADDONS" || { echo "Cannot locate the Odoo addons directory" >&2; exit 1; }
+          ODOO_ADDONS=""
+          for candidate in \
+            "$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)" \
+            /usr/lib/python3/dist-packages/odoo/addons \
+            /usr/lib/python3/dist-packages/addons; do
+            # `base` is what proves this is the addons tree and not a stray directory.
+            [ -n "$candidate" ] && [ -d "$candidate/base" ] && { ODOO_ADDONS="$candidate"; break; }
+          done
+          [ -n "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find /usr /opt /srv -maxdepth 6 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
+          [ -n "$ODOO_ADDONS" ] || { echo "Cannot locate the Odoo addons directory" >&2; exit 1; }
           echo "ODOO_ADDONS=$ODOO_ADDONS" >> "$GITHUB_ENV"
           echo "ADDONS_PATH=$GITHUB_WORKSPACE,$ODOO_ADDONS${SIBLING_ADDONS:+,$SIBLING_ADDONS}" >> "$GITHUB_ENV"
+
+      - name: Install extra Python dependencies
+        # Modules declare external_dependencies; Odoo refuses to install them with the
+        # package missing. A repository that needs extras lists them in this file
+        # instead of teaching the workflow about each one.
+        if: ${{ hashFiles('.github/ci/test-requirements.txt') != '' }}
+        run: |
+          python3 -m pip install --no-cache-dir --break-system-packages \
+            -r .github/ci/test-requirements.txt
 
       - name: Select the modules this run can install
         id: modules
@@ -169,15 +191,37 @@ jobs:
               "$RUNNER_TEMP/siblings/$local_name" \
               || echo "::notice::no $remote_name repository at $ODOO_SERIES"
           done
-          echo "SIBLING_ADDONS=$RUNNER_TEMP/siblings/project,$RUNNER_TEMP/siblings/free,$RUNNER_TEMP/siblings/enterprise" >> "$GITHUB_ENV"
+          # Only the checkouts that actually landed: odoo rejects an --addons-path
+          # entry that does not exist, so a missing sibling must not be listed.
+          siblings=""
+          for dir in project free enterprise; do
+            [ -d "$RUNNER_TEMP/siblings/$dir" ] && siblings="${siblings:+$siblings,}$RUNNER_TEMP/siblings/$dir"
+          done
+          echo "SIBLING_ADDONS=$siblings" >> "$GITHUB_ENV"
 
       - name: Locate the Odoo addons
         run: |
-          ODOO_ADDONS=$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)
-          [ -d "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find / -maxdepth 7 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
-          test -d "$ODOO_ADDONS" || { echo "Cannot locate the Odoo addons directory" >&2; exit 1; }
+          ODOO_ADDONS=""
+          for candidate in \
+            "$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)" \
+            /usr/lib/python3/dist-packages/odoo/addons \
+            /usr/lib/python3/dist-packages/addons; do
+            # `base` is what proves this is the addons tree and not a stray directory.
+            [ -n "$candidate" ] && [ -d "$candidate/base" ] && { ODOO_ADDONS="$candidate"; break; }
+          done
+          [ -n "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find /usr /opt /srv -maxdepth 6 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
+          [ -n "$ODOO_ADDONS" ] || { echo "Cannot locate the Odoo addons directory" >&2; exit 1; }
           echo "ODOO_ADDONS=$ODOO_ADDONS" >> "$GITHUB_ENV"
           echo "ADDONS_PATH=$GITHUB_WORKSPACE,$ODOO_ADDONS${SIBLING_ADDONS:+,$SIBLING_ADDONS}" >> "$GITHUB_ENV"
+
+      - name: Install extra Python dependencies
+        # Modules declare external_dependencies; Odoo refuses to install them with the
+        # package missing. A repository that needs extras lists them in this file
+        # instead of teaching the workflow about each one.
+        if: ${{ hashFiles('.github/ci/test-requirements.txt') != '' }}
+        run: |
+          python3 -m pip install --no-cache-dir --break-system-packages \
+            -r .github/ci/test-requirements.txt
 
       - name: Select the modules this run can install
         id: modules
