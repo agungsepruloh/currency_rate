@@ -2,18 +2,25 @@ name: Tests
 
 # The static gate in ci.yml proves the manifests are well formed. It cannot prove a
 # module installs, that a model behaves, or that a controller answers — only a real
-# Odoo does. Two jobs, because they fail for different reasons:
+# Odoo does.
 #
-#   unit         transactional suites: models, computed fields, constraints, onchange
-#   integration  suites that need the HTTP stack (HttpCase, tours) plus a boot check
+# One job, four phases, in this order because each is cheaper when it reuses the tree
+# the previous one produced:
 #
-# Both install the module set first, so a broken manifest or a missing dependency
-# fails on its own name instead of looking like a failed assertion.
+#   1. install      every module whose dependency closure resolves
+#   2. unit         transactional suites: models, computed fields, constraints
+#   3. integration  HttpCase/tour suites, installed with testing enabled
+#   4. boot         start the server and request /web/login
+#
+# One job rather than two: a second job repeats the image pull, the database and the
+# install for no extra signal, and burns the account's private-repo minute allowance
+# twice per branch. The phases still fail under their own step name, so a red run says
+# which class broke.
 
 on:
-  # A branch IS a series in these repositories, and the container image is chosen by
-  # the branch name. Pull requests run from any branch and are tested against the
-  # series they target; pushes are limited to series branches.
+  # A branch IS a series in these repositories, and the container image is chosen by the
+  # branch name. Pull requests run from any branch and are tested against the series they
+  # target; pushes are limited to series branches.
   push:
     branches: ['[0-9][0-9].0']
   pull_request:
@@ -32,14 +39,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit:
-    name: Unit tests
+  tests:
+    name: Odoo suites
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      # The official image already contains the Odoo checkout, so only this repository
-      # has to be mounted. For a pull request the destination branch decides the series:
-      # a feature branch name is not even a valid image tag.
+      # For a pull request the destination branch decides the series: the merge ref
+      # (e.g. 1/merge) is not an image tag. github.base_ref is empty on pushes.
       image: odoo:${{ github.base_ref || github.ref_name }}
       options: --user root
     services:
@@ -55,7 +61,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
-      DB_NAME: ci_unit
+      DB_NAME: ci_tests
       DB_HOST: db
       DB_USER: odoo
       DB_PASSWORD: odoo
@@ -66,8 +72,8 @@ jobs:
 
       - name: Check out the sibling addon repositories
         # Dependencies moved to other private repositories during the consolidation.
-        # GITHUB_TOKEN cannot read them; without SIBLING_REPO_TOKEN the run continues
-        # and the selector names every suite it had to skip.
+        # GITHUB_TOKEN cannot read them; without SIBLING_REPO_TOKEN the run continues and
+        # the selector names every suite it had to skip.
         if: env.SIBLING_REPO_TOKEN != ''
         run: |
           command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends git; }
@@ -79,8 +85,8 @@ jobs:
               "$RUNNER_TEMP/siblings/$local_name" \
               || echo "::notice::no $remote_name repository at $ODOO_SERIES"
           done
-          # Only the checkouts that actually landed: odoo rejects an --addons-path
-          # entry that does not exist, so a missing sibling must not be listed.
+          # Only the checkouts that landed: odoo rejects an --addons-path entry that does
+          # not exist ("option --addons-path: no such directory").
           siblings=""
           for dir in project free enterprise; do
             [ -d "$RUNNER_TEMP/siblings/$dir" ] && siblings="${siblings:+$siblings,}$RUNNER_TEMP/siblings/$dir"
@@ -88,14 +94,13 @@ jobs:
           echo "SIBLING_ADDONS=$siblings" >> "$GITHUB_ENV"
 
       - name: Locate the Odoo addons
-        # Never hardcode the image layout: ask the installed Odoo where its addons are.
+        # `base` is what proves this is the addons tree and not a stray directory.
         run: |
           ODOO_ADDONS=""
           for candidate in \
             "$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)" \
             /usr/lib/python3/dist-packages/odoo/addons \
             /usr/lib/python3/dist-packages/addons; do
-            # `base` is what proves this is the addons tree and not a stray directory.
             [ -n "$candidate" ] && [ -d "$candidate/base" ] && { ODOO_ADDONS="$candidate"; break; }
           done
           [ -n "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find /usr /opt /srv -maxdepth 6 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
@@ -105,8 +110,7 @@ jobs:
 
       - name: Install extra Python dependencies
         # Modules declare external_dependencies; Odoo refuses to install them with the
-        # package missing. A repository that needs extras lists them in this file
-        # instead of teaching the workflow about each one.
+        # package missing. A repository that needs extras lists them in this file.
         if: ${{ hashFiles('.github/ci/test-requirements.txt') != '' }}
         run: |
           python3 -m pip install --no-cache-dir --break-system-packages \
@@ -115,17 +119,22 @@ jobs:
       - name: Select the modules this run can install
         id: modules
         run: |
-          # $RUNNER_TEMP, not ${{ runner.temp }}: inside the container the runner path
-          # is /__w/_temp while the expression yields the host path.
+          # $RUNNER_TEMP, not ${{ runner.temp }}: inside the container the runner path is
+          # /__w/_temp while the expression yields the host path.
           # shellcheck disable=SC2086
           out=$(python3 .github/scripts/odoo_tests.py $SIBLING_ADDONS "$ODOO_ADDONS")
           echo "$out"
           echo "$out" >> "$GITHUB_OUTPUT"
-          echo "INSTALL=$(sed -n 's/^install=//p' <<< "$out")" >> "$GITHUB_ENV"
+          for key in install unit integration unit_tags integration_tags; do
+            echo "${key^^}=$(sed -n "s/^$key=//p" <<< "$out")" >> "$GITHUB_ENV"
+          done
 
       - name: Install the modules
         if: env.INSTALL != ''
         run: |
+          # Demo data stays ON: with --without-demo=all the currency/partner suites find
+          # no record to work with, take their skipTest branch, and a green run proves
+          # nothing about the feature the module exists for.
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
@@ -133,140 +142,32 @@ jobs:
             -i "$INSTALL"
 
       - name: Run the unit suites
-        if: steps.modules.outputs.unit_tags != ''
+        if: env.UNIT_TAGS != ''
         run: |
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
             --stop-after-init --log-level=test \
-            --test-enable --test-tags "${{ steps.modules.outputs.unit_tags }}"
+            --test-enable --test-tags "$UNIT_TAGS"
 
       - name: No unit suite on this branch
-        if: steps.modules.outputs.unit_tags == ''
+        if: env.UNIT_TAGS == ''
         run: echo "::warning title=No unit tests::No installable module on this branch ships a transactional suite — nothing ran here."
-
-      - name: Diagnostics
-        if: failure()
-        run: |
-          tail -n 200 /var/log/odoo/odoo-server.log 2>/dev/null || true
-
-  integration:
-    name: Integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    container:
-      image: odoo:${{ github.base_ref || github.ref_name }}
-      options: --user root
-    services:
-      db:
-        image: postgres:16
-        env:
-          POSTGRES_DB: postgres
-          POSTGRES_USER: odoo
-          POSTGRES_PASSWORD: odoo
-        options: >-
-          --health-cmd "pg_isready -U odoo"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      DB_NAME: ci_integration
-      DB_HOST: db
-      DB_USER: odoo
-      DB_PASSWORD: odoo
-      ODOO_SERIES: ${{ github.base_ref || github.ref_name }}
-      SIBLING_REPO_TOKEN: ${{ secrets.SIBLING_REPO_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check out the sibling addon repositories
-        if: env.SIBLING_REPO_TOKEN != ''
-        run: |
-          command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends git; }
-          mkdir -p "$RUNNER_TEMP/siblings"
-          for pair in project:project free:free_modules enterprise:enterprise_modules; do
-            local_name="${pair%%:*}" remote_name="${pair##*:}"
-            git clone --quiet --depth 1 --branch "$ODOO_SERIES" \
-              "https://x-access-token:${SIBLING_REPO_TOKEN}@github.com/agungsepruloh/${remote_name}.git" \
-              "$RUNNER_TEMP/siblings/$local_name" \
-              || echo "::notice::no $remote_name repository at $ODOO_SERIES"
-          done
-          # Only the checkouts that actually landed: odoo rejects an --addons-path
-          # entry that does not exist, so a missing sibling must not be listed.
-          siblings=""
-          for dir in project free enterprise; do
-            [ -d "$RUNNER_TEMP/siblings/$dir" ] && siblings="${siblings:+$siblings,}$RUNNER_TEMP/siblings/$dir"
-          done
-          echo "SIBLING_ADDONS=$siblings" >> "$GITHUB_ENV"
-
-      - name: Locate the Odoo addons
-        run: |
-          ODOO_ADDONS=""
-          for candidate in \
-            "$(python3 -c "import os, odoo; print(os.path.join(os.path.dirname(odoo.__file__), 'addons'))" 2>/dev/null || true)" \
-            /usr/lib/python3/dist-packages/odoo/addons \
-            /usr/lib/python3/dist-packages/addons; do
-            # `base` is what proves this is the addons tree and not a stray directory.
-            [ -n "$candidate" ] && [ -d "$candidate/base" ] && { ODOO_ADDONS="$candidate"; break; }
-          done
-          [ -n "$ODOO_ADDONS" ] || ODOO_ADDONS=$(find /usr /opt /srv -maxdepth 6 -type d -path '*/odoo/addons' 2>/dev/null | head -1)
-          [ -n "$ODOO_ADDONS" ] || { echo "Cannot locate the Odoo addons directory" >&2; exit 1; }
-          echo "ODOO_ADDONS=$ODOO_ADDONS" >> "$GITHUB_ENV"
-          echo "ADDONS_PATH=$GITHUB_WORKSPACE,$ODOO_ADDONS${SIBLING_ADDONS:+,$SIBLING_ADDONS}" >> "$GITHUB_ENV"
-
-      - name: Install extra Python dependencies
-        # Modules declare external_dependencies; Odoo refuses to install them with the
-        # package missing. A repository that needs extras lists them in this file
-        # instead of teaching the workflow about each one.
-        if: ${{ hashFiles('.github/ci/test-requirements.txt') != '' }}
-        run: |
-          python3 -m pip install --no-cache-dir --break-system-packages \
-            -r .github/ci/test-requirements.txt
-
-      - name: Select the modules this run can install
-        id: modules
-        run: |
-          # shellcheck disable=SC2086
-          out=$(python3 .github/scripts/odoo_tests.py $SIBLING_ADDONS "$ODOO_ADDONS")
-          echo "$out"
-          echo "$out" >> "$GITHUB_OUTPUT"
-          echo "INSTALL=$(sed -n 's/^install=//p' <<< "$out")" >> "$GITHUB_ENV"
-          echo "HTTP_ONLY=$(sed -n 's/^integration=//p' <<< "$out")" >> "$GITHUB_ENV"
-
-      - name: Install the modules the HTTP suites do not cover
-        # The HTTP modules are installed by the next step WITH testing on, so installing
-        # them here would run their suites twice.
-        if: env.INSTALL != ''
-        run: |
-          rest=""
-          IFS=, read -r -a all <<< "$INSTALL"
-          IFS=, read -r -a http <<< "${HTTP_ONLY:-}"
-          for module in "${all[@]}"; do
-            skip=""
-            for covered in "${http[@]}"; do [ "$module" = "$covered" ] && skip=1; done
-            [ -z "$skip" ] && rest="${rest:+$rest,}$module"
-          done
-          if [ -z "$rest" ]; then echo "Every module is covered by an HTTP suite"; exit 0; fi
-          odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
-            --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
-            --addons-path="$ADDONS_PATH" \
-            --stop-after-init --log-level=warn \
-            -i "$rest"
 
       - name: Run the HTTP suites
         # HttpCase and tours need the HTTP layer and a second registry pass, so their
         # modules are installed here with testing enabled rather than retested after.
-        if: steps.modules.outputs.integration_tags != ''
+        if: env.INTEGRATION_TAGS != ''
         run: |
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
             --stop-after-init --log-level=test \
-            --test-enable --test-tags "${{ steps.modules.outputs.integration_tags }}" \
-            -i "${{ steps.modules.outputs.integration }}"
+            --test-enable --test-tags "$INTEGRATION_TAGS" \
+            -i "$INTEGRATION"
 
       - name: No HTTP suite on this branch
-        if: steps.modules.outputs.integration_tags == ''
+        if: env.INTEGRATION_TAGS == ''
         run: echo "::warning title=No integration tests::No installable module on this branch ships an HttpCase/tour suite — only the boot check ran."
 
       - name: Boot check
