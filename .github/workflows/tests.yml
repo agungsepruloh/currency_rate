@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # The odoo image's /bin/sh is dash: no here-strings, no [[ ]], no arrays.
+    shell: bash
+
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
