@@ -59,7 +59,6 @@ class TestPurchaseCurrencyRate(TransactionCase):
         })
         cls.product = cls.env['product.product'].create({
             'name': 'Currency Product',
-            'is_storable': True,
             'uom_id': cls.uom_unit.id,
             'uom_po_id': cls.uom_unit.id,
         })

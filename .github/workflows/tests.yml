@@ -107,7 +107,7 @@ jobs:
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
-            --without-demo=all --stop-after-init --log-level=warn \
+            --stop-after-init --log-level=warn \
             -i "$INSTALL"
 
       - name: Run the unit suites
@@ -206,7 +206,7 @@ jobs:
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
-            --without-demo=all --stop-after-init --log-level=warn \
+            --stop-after-init --log-level=warn \
             -i "$rest"
 
       - name: Run the HTTP suites
@@ -217,7 +217,7 @@ jobs:
           odoo -d "$DB_NAME" --db_host="$DB_HOST" --db_port=5432 \
             --db_user="$DB_USER" --db_password="$DB_PASSWORD" \
             --addons-path="$ADDONS_PATH" \
-            --without-demo=all --stop-after-init --log-level=test \
+            --stop-after-init --log-level=test \
             --test-enable --test-tags "${{ steps.modules.outputs.integration_tags }}" \
             -i "${{ steps.modules.outputs.integration }}"
 
