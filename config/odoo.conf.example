@@ -1,0 +1,26 @@
+# Odoo runtime configuration for this repository.
+#
+# Copy this to config/odoo.conf and adjust it for your machine. The real file is
+# gitignored on purpose: it carries a database password, absolute paths and a
+# data_dir, none of which are the same on two machines and none of which belong
+# in history.
+#
+# A repository branch IS an Odoo series, so the checkout you are in already
+# fixes the version: a worktree of 18.0 gets the 18.0 source tree below.
+[options]
+; Odoo source tree for this series first, then this repository.
+addons_path = /path/to/odoo<XX>/addons,/path/to/odoo<XX>/odoo/addons,/path/to/this/repository
+
+db_host = localhost
+db_port = 5432
+db_user = odoo
+db_password = odoo
+db_name = False
+dbfilter = ^%d$
+
+; set this before exposing the instance to a network
+admin_passwd = admin
+
+data_dir = /path/to/odoo-data
+http_port = 8069
+logfile =

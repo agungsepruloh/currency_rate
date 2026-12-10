@@ -295,3 +295,6 @@ Temporary Items
 *.icloud
 
 # End of https://www.toptal.com/developers/gitignore/api/python,pycharm+all
+
+# Local Odoo runtime config: machine specific, contains credentials.
+config/odoo.conf
