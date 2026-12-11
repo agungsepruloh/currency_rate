@@ -59,9 +59,7 @@ class TestPurchaseCurrencyRate(TransactionCase):
         })
         cls.product = cls.env['product.product'].create({
             'name': 'Currency Product',
-            'is_storable': True,
             'uom_id': cls.uom_unit.id,
-            'uom_po_id': cls.uom_unit.id,
         })
 
     def _po(self, currency):
@@ -71,7 +69,7 @@ class TestPurchaseCurrencyRate(TransactionCase):
             'order_line': [Command.create({
                 'product_id': self.product.id,
                 'product_qty': 1.0,
-                'product_uom': self.uom_unit.id,
+                'product_uom_id': self.uom_unit.id,
                 'price_unit': 100.0,
             })],
         })

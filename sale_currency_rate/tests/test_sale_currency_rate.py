@@ -1,3 +1,4 @@
+from odoo import fields
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -11,10 +12,29 @@ class TestSaleCurrencyRate(TransactionCase):
         cls.company = cls.env.company
         cls.company_currency = cls.company.currency_id
 
+        # Bare databases keep only the company currency active, and a suite that
+        # cannot find a foreign currency skips instead of asserting. Activate one and
+        # pin a rate so the foreign-currency branches are actually exercised.
         cls.foreign_currency = cls.env['res.currency'].search(
             [('id', '!=', cls.company_currency.id), ('active', '=', True)],
             limit=1,
         )
+        if not cls.foreign_currency:
+            cls.foreign_currency = cls.env['res.currency'].with_context(
+                active_test=False).search(
+                [('id', '!=', cls.company_currency.id)], limit=1)
+            cls.foreign_currency.active = True
+        cls.env['res.currency.rate'].search([
+            ('currency_id', '=', cls.foreign_currency.id),
+            ('company_id', '=', cls.company.id),
+            ('name', '=', fields.Date.today()),
+        ]).unlink()
+        cls.env['res.currency.rate'].create({
+            'currency_id': cls.foreign_currency.id,
+            'company_id': cls.company.id,
+            'name': fields.Date.today(),
+            'rate': 2.0,
+        })
         cls.partner = cls.env['res.partner'].create({'name': 'Test Customer'})
 
         # Explicit pricelists so tests don't depend on DB default pricelist
