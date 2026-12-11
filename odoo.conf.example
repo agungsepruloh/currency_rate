@@ -1,6 +1,6 @@
 # Odoo runtime configuration for this repository.
 #
-# Copy this to config/odoo.conf and adjust it for your machine. The real file is
+# Copy this to odoo.conf and adjust it for your machine. The real file is
 # gitignored on purpose: it carries a database password, absolute paths and a
 # data_dir, none of which are the same on two machines and none of which belong
 # in history.
