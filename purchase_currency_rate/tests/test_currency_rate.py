@@ -59,7 +59,9 @@ class TestPurchaseCurrencyRate(TransactionCase):
         })
         cls.product = cls.env['product.product'].create({
             'name': 'Currency Product',
-            'is_storable': True,
+            # currency_rate does not depend on stock, so a storable product type is
+            # not available here: the suite only exercises UOM and currency.
+            'type': 'consu',
             'uom_id': cls.uom_unit.id,
             'uom_po_id': cls.uom_unit.id,
         })
