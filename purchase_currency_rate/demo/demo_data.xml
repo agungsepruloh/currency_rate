@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Activate GBP and pin a deterministic rate for the main company -->
+        <record id="base.GBP" model="res.currency">
+            <field name="active" eval="True"/>
+        </record>
+        <record id="demo_gbp_rate" model="res.currency.rate">
+            <field name="currency_id" ref="base.GBP"/>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="name">2024-01-01</field>
+            <field name="rate">0.79</field>
+        </record>
+
+        <!-- Draft RFQ in company currency -->
+        <record id="demo_po_usd_draft" model="purchase.order">
+            <field name="partner_id" ref="base.res_partner_1"/>
+            <field name="date_order">2024-01-15 09:00:00</field>
+            <field name="order_line" model="purchase.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_1'),
+                'name': 'Virtual Interior Design',
+                'product_qty': 2.0,
+                'product_uom': ref('uom.product_uom_hour'),
+                'price_unit': 30.75,
+                'date_planned': '2024-01-22 09:00:00'})]"/>
+        </record>
+
+        <!-- Sent RFQ in GBP: currencies_are_different is True -->
+        <record id="demo_po_gbp_sent" model="purchase.order">
+            <field name="partner_id" ref="base.res_partner_12"/>
+            <field name="currency_id" ref="base.GBP"/>
+            <field name="date_order">2024-01-16 10:00:00</field>
+            <field name="state">sent</field>
+            <field name="order_line" model="purchase.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_1'),
+                'name': 'Virtual Interior Design',
+                'product_qty': 5.0,
+                'product_uom': ref('uom.product_uom_hour'),
+                'price_unit': 28.5,
+                'date_planned': '2024-01-23 10:00:00'})]"/>
+        </record>
+
+        <!-- Confirmed Purchase Order in GBP -->
+        <record id="demo_po_gbp_confirmed" model="purchase.order">
+            <field name="partner_id" ref="base.res_partner_1"/>
+            <field name="currency_id" ref="base.GBP"/>
+            <field name="date_order">2024-01-17 11:00:00</field>
+            <field name="order_line" model="purchase.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_2'),
+                'name': 'Virtual Home Staging',
+                'product_qty': 3.0,
+                'product_uom': ref('uom.product_uom_hour'),
+                'price_unit': 38.25,
+                'date_planned': '2024-01-24 11:00:00'})]"/>
+        </record>
+        <function model="purchase.order" name="button_confirm" eval="[[ref('demo_po_gbp_confirmed')]]"/>
+
+        <!-- Cancelled PO in company currency -->
+        <record id="demo_po_usd_cancelled" model="purchase.order">
+            <field name="partner_id" ref="base.res_partner_4"/>
+            <field name="date_order">2024-01-18 12:00:00</field>
+            <field name="order_line" model="purchase.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_2'),
+                'name': 'Virtual Home Staging',
+                'product_qty': 1.0,
+                'product_uom': ref('uom.product_uom_hour'),
+                'price_unit': 38.25,
+                'date_planned': '2024-01-25 12:00:00'})]"/>
+        </record>
+        <function model="purchase.order" name="button_cancel" eval="[[ref('demo_po_usd_cancelled')]]"/>
+
+        <!-- Empty draft RFQ in GBP: boundary case without order lines -->
+        <record id="demo_po_gbp_empty" model="purchase.order">
+            <field name="partner_id" ref="base.res_partner_3"/>
+            <field name="currency_id" ref="base.GBP"/>
+            <field name="date_order">2024-01-19 13:00:00</field>
+        </record>
+    </data>
+</odoo>
