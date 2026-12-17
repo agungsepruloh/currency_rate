@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Activate CAD and pin a deterministic rate for the main company -->
+        <record id="base.CAD" model="res.currency">
+            <field name="active" eval="True"/>
+        </record>
+        <record id="demo_cad_rate" model="res.currency.rate">
+            <field name="currency_id" ref="base.CAD"/>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="name">2024-01-01</field>
+            <field name="rate">1.35</field>
+        </record>
+
+        <!-- Pricelists in company currency and in CAD -->
+        <record id="demo_pricelist_usd" model="product.pricelist">
+            <field name="name">Demo USD Pricelist</field>
+            <field name="currency_id" ref="base.USD"/>
+        </record>
+        <record id="demo_pricelist_cad" model="product.pricelist">
+            <field name="name">Demo CAD Pricelist</field>
+            <field name="currency_id" ref="base.CAD"/>
+        </record>
+
+        <!-- Quotation in company currency -->
+        <record id="demo_so_usd_draft" model="sale.order">
+            <field name="partner_id" ref="base.res_partner_1"/>
+            <field name="pricelist_id" ref="demo_pricelist_usd"/>
+            <field name="date_order">2024-01-15 09:00:00</field>
+            <field name="order_line" model="sale.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_1'),
+                'name': 'Virtual Interior Design',
+                'product_uom_qty': 2.0,
+                'price_unit': 30.75})]"/>
+        </record>
+
+        <!-- Quotation in CAD: currencies_are_different is True, rate block visible -->
+        <record id="demo_so_cad_quotation" model="sale.order">
+            <field name="partner_id" ref="base.res_partner_2"/>
+            <field name="pricelist_id" ref="demo_pricelist_cad"/>
+            <field name="date_order">2024-01-16 10:00:00</field>
+            <field name="state">sent</field>
+            <field name="order_line" model="sale.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_2'),
+                'name': 'Virtual Home Staging',
+                'product_uom_qty': 3.0,
+                'price_unit': 51.64})]"/>
+        </record>
+
+        <!-- Empty CAD quotation: boundary case without order lines -->
+        <record id="demo_so_cad_empty" model="sale.order">
+            <field name="partner_id" ref="base.res_partner_4"/>
+            <field name="pricelist_id" ref="demo_pricelist_cad"/>
+            <field name="date_order">2024-01-17 11:00:00</field>
+        </record>
+
+        <!-- Confirmed Sales Order in CAD -->
+        <record id="demo_so_cad_confirmed" model="sale.order">
+            <field name="partner_id" ref="base.res_partner_12"/>
+            <field name="pricelist_id" ref="demo_pricelist_cad"/>
+            <field name="date_order">2024-01-18 12:00:00</field>
+            <field name="order_line" model="sale.order.line" eval="[(0, 0, {
+                'product_id': ref('product.product_product_1'),
+                'name': 'Virtual Interior Design',
+                'product_uom_qty': 4.0,
+                'price_unit': 41.51})]"/>
+        </record>
+        <function model="sale.order" name="action_confirm" eval="[[ref('demo_so_cad_confirmed')]]"/>
+    </data>
+</odoo>
