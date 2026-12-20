@@ -1,28 +1,31 @@
-This module helps to show currency rate in the Invoices and Bills form view for multi-currency companies.
+Display the exchange rate directly on customer invoices and vendor bills in multi-currency companies. The conversion line shows the company currency, the applied rate, and the document currency on the same form, and stays hidden when both currencies match.
 
 Key Features
-^^^^^^^^^^^^^
+^^^^^^^^^^^^
 
-**1. Show currency rate in the Invoices form view for multi-currencies ✅**
+- Show the currency rate on customer invoice forms
+- Show the currency rate on vendor bill forms
+- Display company currency, rate, and document currency together
+- Update the rate from the invoice date or bill date
+- Hide the conversion line when both currencies match
 
-**2. Show currency rate in the Bills form view for multi-currencies ✅**
+Notes
+^^^^^
 
-**3. No configuration required ✅**
-
-**4. Support Odoo Community and Enterprise Edition ✅**
-
+- No configuration is required for multi-currency companies
+- The conversion line uses Odoo's standard currency conversion calculation
 
 Screenshots
 ^^^^^^^^^^^
 
-1. Show currency rate in the Invoices form view for multi-currencies
+1. Invoice currency rate — Company currency, rate, and document currency on the invoice form
 
-.. image:: https://apps.odoocdn.com/apps/assets/17.0/account_currency_rate/screenshots/screenshot_1.png
-    :alt: Show currency rate in the Invoices form view for multi-currencies
-    :width: 100%
+   .. image:: static/description/screenshots/screenshot_1.png
+      :alt: Invoice currency rate
+      :width: 100%
 
-2. Show currency rate in the Bills form view for multi-currencies
+2. Bill currency rate — Same conversion line on vendor bills
 
-.. image:: https://apps.odoocdn.com/apps/assets/17.0/account_currency_rate/screenshots/screenshot_2.png
-    :alt: Show currency rate in the Bills form view for multi-currencies
-    :width: 100%
+   .. image:: static/description/screenshots/screenshot_2.png
+      :alt: Bill currency rate
+      :width: 100%

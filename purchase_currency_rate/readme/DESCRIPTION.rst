@@ -1,20 +1,24 @@
-This module helps to show currency rate in the Purchase Orders form view for multi-currency companies.
+Show the exchange rate directly on purchase order forms in multi-currency companies. The conversion line appears when the order currency differs from the company currency and stays hidden otherwise.
 
 Key Features
-^^^^^^^^^^^^^
+^^^^^^^^^^^^
 
-**1. Show currency rate in the Purchase Orders form view for multi-currencies ✅**
+- Show the currency rate on purchase order forms
+- Display company currency, conversion rate, and order currency together
+- Hide the conversion line when the order currency matches the company currency
+- Work on both requests for quotation and confirmed purchase orders
 
-**2. No configuration required ✅**
+Notes
+^^^^^
 
-**3. Support Odoo Community and Enterprise Edition ✅**
-
+- No configuration is required for multi-currency companies
+- The conversion line uses Odoo's standard purchase currency rate
 
 Screenshots
 ^^^^^^^^^^^
 
-1. Show currency rate in the Purchase Orders form view for multi-currencies
+1. Purchase order currency rate — Conversion line shown when the order currency differs from the company currency
 
-.. image:: https://apps.odoocdn.com/apps/assets/17.0/purchase_currency_rate/screenshots/screenshot_1.png
-    :alt: Show currency rate in the Purchase Orders form view for multi-currencies
-    :width: 100%
+   .. image:: static/description/screenshots/screenshot_1.png
+      :alt: Purchase order currency rate
+      :width: 100%
