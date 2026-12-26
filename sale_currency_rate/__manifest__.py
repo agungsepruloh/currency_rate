@@ -11,14 +11,13 @@
     """,
 
     'author': "Agung Sepruloh",
-    'website': "https://github.com/agungsepruloh",
     'maintainers': ['agungsepruloh'],
     'license': 'OPL-1',
 
     # Categories can be used to filter modules in modules listing
     # Check https://github.com/odoo/odoo/blob/15.0/odoo/addons/base/data/ir_module_category_data.xml
     # for the full list
-    'category': 'Sales/Sales',
+    'category': 'Sales',
     'version': '19.0.1.0.0',
 
     # any module necessary for this one to work correctly
@@ -35,5 +34,6 @@
 
     'images': ['static/description/banner.gif'],
     'application': True,
+    'price': 0.0,
+    'currency': 'USD'
 }
-
